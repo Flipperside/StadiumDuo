@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Security.Cryptography;
 using BepInEx;
 using HarmonyLib;
 using Steamworks;
@@ -26,11 +25,10 @@ namespace StadiumDuo
     [BepInProcess("Fire Up the Stadium.exe")]
     public sealed partial class Duo : BaseUnityPlugin
     {
-        public const string Version = "0.2.2";
+        public const string Version = "0.2.3";
         internal const uint AppId = 5563270;
-        // All peers must apply the same gas connectivity rules.
-        internal const string BuildKey = "0.2.2-27486494";
-        const string AssemblyHash = "13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
+        // A game update changes the lobby key automatically, without a release allowlist.
+        internal static string BuildKey { get; private set; }
         internal static Duo I;
         internal static bool Visiting => I != null && I.guestWorld != null;
         internal static bool Guest => Visiting && I.live && !I.applying;
@@ -73,11 +71,7 @@ namespace StadiumDuo
             ru = Application.systemLanguage == SystemLanguage.Russian;
             try
             {
-                using var sha = SHA256.Create();
-                string hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(typeof(SaveSystem).Assembly.Location))).Replace("-","");
-                if (hash != AssemblyHash) { Logger.LogError("Unsupported game assembly " + hash); return; }
-                var harmony = new Harmony("io.github.flipperside.stadiumduo");
-                harmony.PatchAll(typeof(Duo).Assembly);
+                InitializePatches();
                 compatible = true;
                 SceneManager.sceneLoaded += SceneChanged;
                 Log("Ready • " + Version + " • protocol " + BuildKey + " • F6");
@@ -251,8 +245,8 @@ namespace StadiumDuo
         void EnterWorld(string text)
         {
             var next = JsonUtility.FromJson<SaveFile>(text);
-            if (next == null || next.format != 1 || next.gameVersion != Application.version || next.sections == null || next.sections.Count > 16 ||
-                next.sections.Any(s=>s==null || s.version != SaveFormat.KnownVersion(s.key) || s.json==null || s.key == "achievements" || s.key=="finale") ||
+            if (next == null || next.format != 1 || next.gameVersion != Application.version || next.sections == null || next.sections.Count > SaveFormat.Sections.Length ||
+                next.sections.Any(s=>s==null || s.version < 0 || s.version != SaveFormat.KnownVersion(s.key) || s.json==null || s.key == "achievements" || s.key=="finale") ||
                 new[]{"seats","world","wallet","upgrades","tools"}.Any(k=>next.Find(k)==null))
                 throw new InvalidDataException("Incompatible world");
             if (!Visiting && (SaveSystem.Dirty || SaveRunner.Instance.IsWriting) && !SaveRunner.Instance.SaveNow(true))

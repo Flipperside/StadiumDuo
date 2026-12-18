@@ -1,62 +1,78 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection.Emit;
 using FireUpTheStadium.Drones;
 using FireUpTheStadium.Pipes;
 using HarmonyLib;
+using UnityEngine;
 
 namespace StadiumDuo
 {
     // Extend the game's source search so refuelling, placement and the HUD agree.
-    [HarmonyPatch(typeof(PipeNetwork), nameof(PipeNetwork.SourceOf))]
+    [HarmonyPatch(typeof(PipeNetwork), nameof(PipeNetwork.SourceOf),new[]{typeof(PipeRun)})]
     internal static class DockGas
     {
-        static readonly Action<PipeRun> Visit = (Action<PipeRun>)Delegate.CreateDelegate(
-            typeof(Action<PipeRun>), AccessTools.Method(typeof(PipeNetwork), "Visit"));
-        static readonly List<PipeConnector> Ports = new List<PipeConnector>(2);
+        // Only supplement an unsuccessful native search. No dependency on private
+        // game queues, helper names or the IL emitted for the traversal.
+        // Resolve role names at startup in case a build renumbers the enum.
+        static PipeConnectorKind Role(string name) =>
+            (PipeConnectorKind)Enum.Parse(typeof(PipeConnectorKind), name);
+        static readonly PipeConnectorKind Source = Role("Source");
+        static readonly PipeConnectorKind Tee = Role("Tee");
+        static readonly PipeConnectorKind Consumer = Role("Consumer");
+        static readonly Queue<PipeRun> Pending = new Queue<PipeRun>();
+        static readonly HashSet<PipeRun> Seen = new HashSet<PipeRun>();
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static void Postfix(PipeRun __0, ref PipeConnector __result)
         {
-            var dequeue = AccessTools.Method(typeof(Queue<PipeRun>), nameof(Queue<PipeRun>.Dequeue));
-            int matches = 0;
-            foreach (var instruction in instructions)
+            if (__result || !__0 || !__0.isActiveAndEnabled) return;
+            try
             {
-                yield return instruction;
-                if (!instruction.Calls(dequeue)) continue;
-                matches++;
-                yield return new CodeInstruction(OpCodes.Dup);
-                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(DockGas), nameof(VisitDocks)));
+                Enqueue(__0);
+                while (Pending.Count != 0)
+                {
+                    var run = Pending.Dequeue();
+                    var a = run.StartConnector;
+                    var b = run.EndConnector;
+                    if (IsSource(a)) { __result = a; return; }
+                    if (IsSource(b)) { __result = b; return; }
+                    var first = Follow(a);
+                    var second = Follow(b);
+                    var ports = PipeConnector.All;
+                    for (int i = 0; i < ports.Count; i++)
+                    {
+                        var port = ports[i];
+                        if (!port || !port.isActiveAndEnabled) continue;
+                        if (port.Kind == Tee && port.Host == run)
+                            Enqueue(port.Run);
+                        else if ((first || second) && port.Kind == Consumer &&
+                            ((first && first == port.Owner) || (second && second == port.Owner)))
+                        {
+                            var next = port.Run;
+                            if (next && (next.StartConnector == port || next.EndConnector == port))
+                                Enqueue(next);
+                        }
+                    }
+                }
             }
-            if (matches != 1) throw new InvalidOperationException("Unexpected PipeNetwork.SourceOf traversal");
+            finally { Pending.Clear(); Seen.Clear(); }
         }
 
-        static void VisitDocks(PipeRun run)
+        static bool IsSource(PipeConnector port) =>
+            port && port.isActiveAndEnabled && port.Kind == Source;
+
+        static void Enqueue(PipeRun run)
         {
-            // A direct source already ends this search.
-            if ((run.StartConnector && run.StartConnector.Kind == PipeConnectorKind.Source) ||
-                (run.EndConnector && run.EndConnector.Kind == PipeConnectorKind.Source)) return;
-            VisitOtherPort(run.StartConnector);
-            VisitOtherPort(run.EndConnector);
+            if (run && run.isActiveAndEnabled && Seen.Add(run)) Pending.Enqueue(run);
         }
 
-        static void VisitOtherPort(PipeConnector inlet)
+        static Transform Follow(PipeConnector port)
         {
-            if (!inlet || inlet.Kind != PipeConnectorKind.Consumer || !inlet.isActiveAndEnabled) return;
-            var root = inlet.Owner;
-            if (!root || !root.TryGetComponent<DroneDock>(out var dock) || !dock.isActiveAndEnabled) return;
-
-            // SourceOf is synchronous on the main thread. Reuse scratch space, never cache links.
-            dock.GetComponentsInChildren(false, Ports);
-            foreach (var port in Ports)
-            {
-                if (!port || port == inlet || port.Kind != PipeConnectorKind.Consumer ||
-                    !port.isActiveAndEnabled || port.Owner != root) continue;
-                var next = port.Run;
-                if (next && next.isActiveAndEnabled && (next.StartConnector == port || next.EndConnector == port))
-                    Visit(next); // The game's visited set also breaks cycles across docks and tees.
-            }
-            Ports.Clear();
+            if (!port || !port.isActiveAndEnabled) return null;
+            if (port.Kind == Tee) Enqueue(port.Host);
+            if (port.Kind != Consumer) return null;
+            var root = port.Owner;
+            return root && root.TryGetComponent<DroneDock>(out var dock) && dock.isActiveAndEnabled ? root : null;
         }
     }
 
@@ -75,8 +91,8 @@ namespace StadiumDuo
             }
         }
 
-        static readonly Action<DroneFuel, bool> SetNoMoney = FuelSetter(nameof(DroneFuel.NoMoney));
-        static readonly Action<DroneFuel, bool> SetRefueling = FuelSetter(nameof(DroneFuel.Refueling));
+        static Action<DroneFuel, bool> SetNoMoney;
+        static Action<DroneFuel, bool> SetRefueling;
         static Action<DroneFuel, bool> FuelSetter(string name) =>
             (Action<DroneFuel, bool>)Delegate.CreateDelegate(typeof(Action<DroneFuel, bool>),
                 AccessTools.PropertySetter(typeof(DroneFuel), name));

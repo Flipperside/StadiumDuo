@@ -70,8 +70,8 @@ namespace StadiumDuo
             if(canvasRoot && skin)return true;
             if(!skin)
             {
-                var screen=menu ? AccessTools.Field(typeof(MainMenuController),"screen").GetValue(menu) as MainMenuScreen : null;
-                if(screen)skin=AccessTools.Field(typeof(MainMenuScreen),"skin").GetValue(screen) as UpgradeTreeSkin;
+                var screen=menu ? AccessTools.Field(typeof(MainMenuController),"screen")?.GetValue(menu) as MainMenuScreen : null;
+                if(screen)skin=AccessTools.Field(typeof(MainMenuScreen),"skin")?.GetValue(screen) as UpgradeTreeSkin;
                 if(!skin)skin=Resources.FindObjectsOfTypeAll<UpgradeTreeSkin>().FirstOrDefault(s=>s && s.font && s.panel);
                 if(!skin)return false;
             }
@@ -103,7 +103,7 @@ namespace StadiumDuo
             if(!panel && ms<0 && !latency)return;
             try
             {
-                if(!BindUi())return;
+                if(!BindUi()) { if(menu) ClosePanel(); return; }
                 if(shownPing!=ms)
                 {
                     shownPing=ms;
@@ -167,7 +167,7 @@ namespace StadiumDuo
             else if(InSession && (state=="host" || state=="full" || state=="guest" || state=="join"))BuildParty(state);
             else
             {
-                string status=state=="version"?T("Нужна версия игры 1.0.5","Requires game version 1.0.5"):
+                string status=state=="version"?T("Кооператив недоступен • см. LogOutput.log","Co-op unavailable • see LogOutput.log"):
                     state=="steam"?T("Запустите игру через Steam","Launch the game through Steam"):
                     state=="busy"?T("Подключение к Steam…","Connecting to Steam…"):
                     T("Загрузка стадиона…","Loading stadium…");

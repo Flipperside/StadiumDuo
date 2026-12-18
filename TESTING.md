@@ -1,3 +1,17 @@
+# Verification for 0.2.3
+
+Tests ran on Windows with Fire Up the Stadium 1.0.6 (Steam build 27502057).
+
+- The release DLL loaded an isolated stadium with two connected docks. Both received gas. Changing only the game module ID in a test copy produced a new lobby key, and the same DLL loaded the saved chain successfully.
+- Renaming the private resume field in another test copy left co-op disabled. The log identified the missing field. Gas still reached both docks.
+- The previous 1.0.5 assembly passed the installation and startup checks. Mixing it with 1.0.6 assets crashed Unity during asset loading. A complete matching 1.0.5 installation was unavailable for gameplay testing. Keep all files on the same Steam build.
+- Four local game processes used an instrumented plug-in with test transport. The host and guests synchronized seat progress, upgrades, money, a robot and a track piece. A guest rejoined. Guests returned to their individual balances after leaving.
+- All four processes received gas through three docks, lost it when the feed was removed and recovered when it was reconnected. A loop without a source stayed unpowered. A branch through a tee resolved the source.
+- The Russian and English menu tests found a single working Multiplayer button. F6 opened and closed the panel.
+- Setup passed clean installation, upgrades from 0.1.0 through 0.2.2, removal, conflict checks, and rejection of a malformed file and an unrelated managed assembly.
+
+Four separate Steam accounts and future game releases have not been tested.
+
 # Verification for 0.2.2
 
 ## Drone dock gas routing

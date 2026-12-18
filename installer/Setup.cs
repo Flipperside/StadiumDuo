@@ -15,19 +15,19 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Stadium Duo Setup")]
 [assembly: AssemblyProduct("Stadium Duo")]
-[assembly: AssemblyVersion("0.2.2.0")]
+[assembly: AssemblyVersion("0.2.3.0")]
 
 namespace StadiumDuoSetup
 {
     static class Package
     {
         public const string Game="Fire Up the Stadium";
-        const string Target="13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
         const string LoaderHash="6C57A714A892EFB4E9E1FEF63D608A3391F30EC984031C465404E4EE381A0755";
         static bool CanUpgrade(string hash) =>
             hash=="4D4EFD7E3600B829480E8DA27A324859D9F97974BD0582E50F9B6C4A456BBE79" ||
             hash=="94407B756A4B6746CCAC32C05C7D0D404D120F5A81A1955EA87D886D0764ABCF" ||
-            hash=="BFAF3CF3CA8EC3E3EDD75821A114757C2DCB019AD3FFB06ABE7C44B62389853E";
+            hash=="BFAF3CF3CA8EC3E3EDD75821A114757C2DCB019AD3FFB06ABE7C44B62389853E" ||
+            hash=="8EFE70B490F47CE204E5577A4670C4C5D19B9B2E17C3297F2B0D4C55FC696A89";
         const string Mod=@"BepInEx\plugins\StadiumDuo.dll";
         const string Receipt=@"BepInEx\StadiumDuo.install";
         public static string T(string ru,string en) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ru"?ru:en;
@@ -105,8 +105,14 @@ namespace StadiumDuoSetup
             }
             if(!install) return;
             string dll=Path.Combine(root,Game+@"_Data\Managed\FireUpTheStadium.dll");
-            if(!File.Exists(dll) || Hash(File.ReadAllBytes(dll))!=Target)
-                throw new IOException(T("Для этой сборки нужен Steam 1.0.5, build 27486494.","This release requires Steam 1.0.5, build 27486494."));
+            // Inspect the assembly manifest without executing code from the selected folder.
+            try
+            {
+                if(File.Exists(dll) && AssemblyName.GetAssemblyName(dll).Name=="FireUpTheStadium") return;
+            }
+            catch(BadImageFormatException) { }
+            throw new IOException(T("Не найдена сборка игры FireUpTheStadium.dll. Проверьте файлы в Steam.",
+                "Missing or invalid FireUpTheStadium.dll. Verify the game files in Steam."));
         }
         static string Backup()
         {
@@ -251,10 +257,10 @@ namespace StadiumDuoSetup
         {
             AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-            BackColor=navy;Text="Stadium Duo   •   0.2.2";ClientSize=new Size(604,380);
+            BackColor=navy;Text="Stadium Duo   •   0.2.3";ClientSize=new Size(604,380);
             Font=new Font("Segoe UI",10);
             TextBlock("STADIUM DUO",26,17,300,51,20,Color.White,true);
-            TextBlock("STEAM    /    1.0.5    /    x64",390,23,195,40,10,amber,true);
+            TextBlock("STEAM    /    WINDOWS x64",390,23,195,40,10,amber,true);
             TextBlock(T("Кооператив до 4 игроков  •  Стадион сохраняется у хоста","Co-op for up to 4 players  •  The host keeps the stadium"),26,72,555,32,11,Color.Gainsboro);
             TextBlock(T("ПАПКА ИГРЫ","GAME FOLDER"),26,124,500,24,9,Color.LightSteelBlue,true);
             path.SetBounds(29,154,482,31);path.Font=new Font("Segoe UI",11);path.BorderStyle=BorderStyle.FixedSingle;
