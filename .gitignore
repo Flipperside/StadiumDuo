@@ -1,0 +1,15 @@
+/dist/
+/obj/
+*.dll
+*.exe
+*.zip
+*.pdb
+*.log
+*.fus
+*.vdf
+*.user
+.vs/
+.idea/
+BepInEx/
+*_Data/
+MonoBleedingEdge/
