@@ -1,3 +1,15 @@
+# Verification for 0.2.2
+
+## Drone dock gas routing
+
+- An isolated game instance running the 0.2.1 release saved two docks with two connected pipes. Only the first dock had gas. A second process loaded the same save with the 0.2.2 release DLL. Both docks had gas, with the original two pipes still connected.
+- Four isolated copies of Steam build 27486494 ran an instrumented plug-in over a local test transport. The host connected a source to one port and linked the second port to a dock with an empty drone. A guest extended the chain backwards from a third dock. The other guests, including a late joiner, saw all three docks supplied.
+- The host paid for refuelling. All three guests received increasing fuel levels. After disconnection all four reported the same remaining fuel (0.1283866 L), the same balance and no gas supply.
+- Closing the three docks into an unpowered loop supplied none. Reconnecting the source restored gas on all four copies. A tee branch also resolved the source through a dock.
+- The installer passed clean install, reinstall, in-place upgrades from 0.1.0, 0.2.0 and 0.2.1, removal, conflict checks, shared loader preservation and rejection of an unknown game build.
+
+The test used game methods for placement. Four independent Steam accounts over the internet and very large dock networks remain untested.
+
 # Verification for 0.2.1
 
 ## Main menu and installer

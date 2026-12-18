@@ -1,4 +1,4 @@
-# Building Stadium Duo 0.2.1
+# Building Stadium Duo 0.2.2
 
 Build on Windows with PowerShell, .NET Framework 4.8 and the Roslyn compiler. The release was compiled with the `net472` compiler in [Microsoft.Net.Compilers.Toolset 4.14.0](https://www.nuget.org/packages/Microsoft.Net.Compilers.Toolset/4.14.0). Use your own Steam installation of Fire Up the Stadium 1.0.5. No Unity project or game DLL is included here.
 
@@ -23,7 +23,8 @@ The installer and standalone plug-in are in `dist`. To compile only the DLL with
 
 ## Design
 
-- 0.2.1 shares the 0.2.0 lobby marker and wire format. The plug-in version can change independently of the connection protocol.
+- `DockGas.cs` extends the existing source traversal through both consumer ports of each drone dock. It reuses the game’s cycle detection and follows live connections. There is no save format change.
+- 0.2.2 has a new lobby marker. Parked drones are absent from `DroneBrain.All`, so the host also sends their fuel and payment status in bounded batches. Guests check dock positions before applying updates.
 - `MenuEntry.cs` inserts a `MenuButtonView` just after New Game. It advances the menu’s layout cursor by one row, preserving the game’s spacing with and without Continue. The button and F6 call the same `OpenPanel` method.
 - `SteamLink.cs` uses the game’s existing Steam initialization, a friends-only Steam lobby with four slots and Steam Networking Messages. The lobby owner is the host. A version marker and seat layout hash are checked during connection.
 - Each guest talks only to the host. The host forwards movement and paint strokes to the other guests and sends the authoritative economy and layout to everyone. Purchase responses and build acknowledgements go to the requesting player.

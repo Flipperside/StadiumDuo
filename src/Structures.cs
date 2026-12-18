@@ -66,7 +66,7 @@ namespace StadiumDuo
         static string[] Signatures(JObject value) => Enumerable.Range(0,groups.Length).Select(i=>Signature(value,i)).ToArray();
         void ResetStructures()
         {
-            stock=null; observed=null; outstanding=forceGroups=0; nextStructure=nextMachine=0; buildCost=heldCost=0;
+            stock=null; observed=null; outstanding=forceGroups=dockOffset=0; nextStructure=nextMachine=0; buildCost=heldCost=0;
             Array.Clear(revisions,0,revisions.Length);
         }
         void InitializeStructures()
@@ -266,7 +266,7 @@ namespace StadiumDuo
         void SendMachines()
         {
             int total=RepairBotBrain.All.Count+DroneBrain.All.Count+TrackCart.All.Count+JetEngineController.All.Count;
-            if(total==0) return;
+            if(total==0 && DroneDock.All.Count==0) return;
             Send(Op.Machines,w=>{
                 void Group<T>(IReadOnlyList<T> items,Func<T,float> get) where T:Component
                 {
@@ -280,7 +280,9 @@ namespace StadiumDuo
                 Group(DroneBrain.All,x=>x.Fuel ? x.Fuel.Liters : -1);
                 Group(TrackCart.All,x=>x.GetComponent<CartFuel>()?.Current??-1);
                 Group(JetEngineController.All,x=>x.GetComponent<JetEngineFuel>()?.Fill??-1);
+                WriteDockFuel(w);
             },false);
+            dockOffset += DocksPerUpdate;
         }
         void ReadMachines(BinaryReader r)
         {
@@ -300,6 +302,7 @@ namespace StadiumDuo
             Group(DroneBrain.All,(x,v)=>x.Fuel?.SetLiters(v));
             Group(TrackCart.All,(x,v)=>{var f=x.GetComponent<CartFuel>(); if(f && !f.IsRefueling) f.SetCurrent(v);});
             Group(JetEngineController.All,(x,v)=>x.GetComponent<JetEngineFuel>()?.SetFill(v));
+            ReadDockFuel(r);
         }
     }
 }

@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Stadium Duo Setup")]
 [assembly: AssemblyProduct("Stadium Duo")]
-[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyVersion("0.2.2.0")]
 
 namespace StadiumDuoSetup
 {
@@ -26,7 +26,8 @@ namespace StadiumDuoSetup
         const string LoaderHash="6C57A714A892EFB4E9E1FEF63D608A3391F30EC984031C465404E4EE381A0755";
         static bool CanUpgrade(string hash) =>
             hash=="4D4EFD7E3600B829480E8DA27A324859D9F97974BD0582E50F9B6C4A456BBE79" ||
-            hash=="94407B756A4B6746CCAC32C05C7D0D404D120F5A81A1955EA87D886D0764ABCF";
+            hash=="94407B756A4B6746CCAC32C05C7D0D404D120F5A81A1955EA87D886D0764ABCF" ||
+            hash=="BFAF3CF3CA8EC3E3EDD75821A114757C2DCB019AD3FFB06ABE7C44B62389853E";
         const string Mod=@"BepInEx\plugins\StadiumDuo.dll";
         const string Receipt=@"BepInEx\StadiumDuo.install";
         public static string T(string ru,string en) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ru"?ru:en;
@@ -250,7 +251,7 @@ namespace StadiumDuoSetup
         {
             AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-            BackColor=navy;Text="Stadium Duo   •   0.2.1";ClientSize=new Size(604,380);
+            BackColor=navy;Text="Stadium Duo   •   0.2.2";ClientSize=new Size(604,380);
             Font=new Font("Segoe UI",10);
             TextBlock("STADIUM DUO",26,17,300,51,20,Color.White,true);
             TextBlock("STEAM    /    1.0.5    /    x64",390,23,195,40,10,amber,true);

@@ -16,7 +16,7 @@ $credits=Get-ChildItem "$PSScriptRoot\third-party\*.txt" | Sort-Object Name | Fo
     Get-Content -Raw -LiteralPath $_.FullName -Encoding UTF8
 }
 $credits | Set-Content -Encoding UTF8 "$stage\LICENSES.txt"
-$exe=Join-Path $Destination 'StadiumDuo-0.2.1-Setup.exe'
+$exe=Join-Path $Destination 'StadiumDuo-0.2.2-Setup.exe'
 & $Compiler /target:winexe /nologo /langversion:latest /optimize+ /deterministic+ /codepage:65001 /utf8output /platform:anycpu /reference:System.dll /reference:System.Drawing.dll /reference:System.Core.dll /reference:System.IO.Compression.dll /reference:System.Windows.Forms.dll "/resource:$BepInExZip,BepInEx.zip" "/resource:$Destination\StadiumDuo.dll,StadiumDuo.dll" "/resource:$DoorstopSource,DoorstopSource" "/resource:$stage\LICENSES.txt,Notices" "/out:$exe" "$PSScriptRoot\installer\Setup.cs"
 if ($LASTEXITCODE) {throw 'Installer compilation failed'}
 Get-FileHash -LiteralPath $exe
