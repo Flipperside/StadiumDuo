@@ -1,3 +1,17 @@
+# Verification for 0.2.1
+
+## Main menu and installer
+
+An isolated game process used a test camera, a simulated Steam browser and Unity input events.
+
+- In Russian, Multiplayer appeared between New Game and Customization with and without Continue. The last button cleared the version label.
+- A pointer hit on Multiplayer opened the same co-op panel as F6. The panel became the controller navigation scope. Closing the panel returned to the main menu.
+- Switching to English and returning from Settings rebuilt the list with a single Multiplayer button. A second pointer click reopened the panel.
+- Two F6 presses on a virtual keyboard opened and closed the panel.
+- Setup passed fresh installation, direct upgrades from 0.1.0 and 0.2.0, repeated installation, removal, conflict handling and preservation of another plug-in.
+
+The network protocol is unchanged from 0.2.0. A live mixed-version Steam session and physical controller input remain untested.
+
 # Verification for 0.2.0
 
 ## Four-process integration run

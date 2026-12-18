@@ -1,4 +1,4 @@
-# Building Stadium Duo 0.2.0
+# Building Stadium Duo 0.2.1
 
 Build on Windows with PowerShell, .NET Framework 4.8 and the Roslyn compiler. The release was compiled with the `net472` compiler in [Microsoft.Net.Compilers.Toolset 4.14.0](https://www.nuget.org/packages/Microsoft.Net.Compilers.Toolset/4.14.0). Use your own Steam installation of Fire Up the Stadium 1.0.5. No Unity project or game DLL is included here.
 
@@ -23,12 +23,14 @@ The installer and standalone plug-in are in `dist`. To compile only the DLL with
 
 ## Design
 
+- 0.2.1 shares the 0.2.0 lobby marker and wire format. The plug-in version can change independently of the connection protocol.
+- `MenuEntry.cs` inserts a `MenuButtonView` just after New Game. It advances the menu’s layout cursor by one row, preserving the game’s spacing with and without Continue. The button and F6 call the same `OpenPanel` method.
 - `SteamLink.cs` uses the game’s existing Steam initialization, a friends-only Steam lobby with four slots and Steam Networking Messages. The lobby owner is the host. A version marker and seat layout hash are checked during connection.
 - Each guest talks only to the host. The host forwards movement and paint strokes to the other guests and sends the authoritative economy and layout to everyone. Purchase responses and build acknowledgements go to the requesting player.
 - `Peers.cs` and `Wire.cs` keep a separate session nonce, queue, sequence numbers, timeouts, ping and transfer buffer for each connection. A new guest receives a compressed snapshot, followed by ordered changes while loading. Movement and machine updates use a separate unreliable sequence. `Duo.cs` loads the visitor’s copy in memory with saving suppressed. Leaving reloads the personal game.
 - `Progress.cs`, `Hooks.cs` and `Transfers.cs` handle purchases, fuel and shared state. The host checks expected level and price using the game's own shop logic. The guest never writes a Steam achievement for the host’s save.
 - `Seats.cs` sends strokes and authoritative progress changes. A rolling sweep repairs drift. Once a partial seat settles, the host can send its paint mask.
 - `Structures.cs` tracks layout revisions by group. The guest proposes a placement or removal and the host checks the group version and available balance. Conflicts return the host layout. The clients trust each other for tool strokes, placement data and construction cost. Do not treat this as an anti-cheat system.
-- The F6 menu in `Overlay.cs` uses the game’s `MenuUi`, `UpgradeTreeSkin` and TextMeshPro components at runtime. The ping label ignores pointer input. `Teammate.cs` renders three independently interpolated workers using Unity primitives and the host-assigned uniform colours.
+- The multiplayer dialog in `Overlay.cs` uses the game’s `MenuUi`, `UpgradeTreeSkin` and TextMeshPro components at runtime. The ping label ignores pointer input. `Teammate.cs` renders three independently interpolated workers using Unity primitives and the host-assigned uniform colours.
 
 The project uses the [Steam lobby workflow](https://partner.steamgames.com/doc/features/multiplayer/matchmaking) and [Steam Networking Messages](https://partner.steamgames.com/doc/api/ISteamNetworkingMessages). It does not change the game's App ID or replace Steam's libraries.

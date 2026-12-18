@@ -26,9 +26,10 @@ namespace StadiumDuo
     [BepInProcess("Fire Up the Stadium.exe")]
     public sealed partial class Duo : BaseUnityPlugin
     {
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
         internal const uint AppId = 5563270;
-        internal const string BuildKey = Version + "-27486494";
+        // UI-only releases keep the same lobby and wire protocol as 0.2.0.
+        internal const string BuildKey = "0.2.0-27486494";
         const string AssemblyHash = "13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
         internal static Duo I;
         internal static bool Visiting => I != null && I.guestWorld != null;
@@ -79,7 +80,7 @@ namespace StadiumDuo
                 harmony.PatchAll(typeof(Duo).Assembly);
                 compatible = true;
                 SceneManager.sceneLoaded += SceneChanged;
-                Log("Ready • " + BuildKey + " • F6");
+                Log("Ready • " + Version + " • protocol " + BuildKey + " • F6");
             }
             catch(Exception e) { Logger.LogError(e); }
         }

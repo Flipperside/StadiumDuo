@@ -33,7 +33,16 @@ namespace StadiumDuo
         [HarmonyPatch(typeof(MainMenuController),"Update")]
         static class ModalInput
         {
-            static bool Prefix() => !I || (!I.panel && I.closedFrame!=Time.frameCount);
+            static readonly Func<MainMenuScreen,bool,bool> TickPad =
+                (Func<MainMenuScreen,bool,bool>)Delegate.CreateDelegate(typeof(Func<MainMenuScreen,bool,bool>),
+                    AccessTools.Method(typeof(MainMenuScreen),"TickPad"));
+            static bool Prefix(MainMenuController __instance,MainMenuScreen ___screen)
+            {
+                if(!I || !I.panel) return !I || I.closedFrame!=Time.frameCount;
+                if(__instance.IsOpen && ___screen && ___screen.IsShown && I.card && I.card.gameObject.activeInHierarchy
+                    && TickPad(___screen,__instance.SessionStarted)) I.ClosePanel();
+                return false;
+            }
         }
         void Notice(string text) { notice=text; noticeUntil=Now+5; }
         void Block(bool on)
@@ -46,6 +55,7 @@ namespace StadiumDuo
         {
             if (FireUpTheStadium.Localization.Loc.IsReady)
                 ru = FireUpTheStadium.Localization.Loc.CurrentCode.StartsWith("ru",StringComparison.OrdinalIgnoreCase);
+            if(panel)return;
             panel=true; Block(true); listAt=refreshAt=0; viewKey=null;
         }
         void ClosePanel()

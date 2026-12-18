@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Stadium Duo Setup")]
 [assembly: AssemblyProduct("Stadium Duo")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
 
 namespace StadiumDuoSetup
 {
@@ -24,7 +24,9 @@ namespace StadiumDuoSetup
         public const string Game="Fire Up the Stadium";
         const string Target="13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
         const string LoaderHash="6C57A714A892EFB4E9E1FEF63D608A3391F30EC984031C465404E4EE381A0755";
-        const string Previous="4D4EFD7E3600B829480E8DA27A324859D9F97974BD0582E50F9B6C4A456BBE79";
+        static bool CanUpgrade(string hash) =>
+            hash=="4D4EFD7E3600B829480E8DA27A324859D9F97974BD0582E50F9B6C4A456BBE79" ||
+            hash=="94407B756A4B6746CCAC32C05C7D0D404D120F5A81A1955EA87D886D0764ABCF";
         const string Mod=@"BepInEx\plugins\StadiumDuo.dll";
         const string Receipt=@"BepInEx\StadiumDuo.install";
         public static string T(string ru,string en) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ru"?ru:en;
@@ -136,19 +138,19 @@ namespace StadiumDuoSetup
                 try { f.Write(data,0,data.Length);f.Flush(true); } catch { f.Dispose();File.Delete(path);throw; }
         }
         // Only a known release is eligible. Keep the old binary until the replacement verifies.
-        static void Upgrade(string plugin,byte[] next)
+        static void Upgrade(string plugin,byte[] next,string previous)
         {
             string temp=plugin+"."+Guid.NewGuid().ToString("N");
             string backup=temp+".previous";
             WriteNew(temp,next);
             try
             {
-                if(!MatchFile(temp,next) || Hash(File.ReadAllBytes(plugin))!=Previous)
+                if(!MatchFile(temp,next) || Hash(File.ReadAllBytes(plugin))!=previous)
                     throw new IOException("Plug-in changed during installation");
                 File.Replace(temp,plugin,backup);
                 try
                 {
-                    if(!MatchFile(plugin,next) || Hash(File.ReadAllBytes(backup))!=Previous)
+                    if(!MatchFile(plugin,next) || Hash(File.ReadAllBytes(backup))!=previous)
                         throw new IOException("Upgrade verification failed");
                 }
                 catch { File.Replace(backup,plugin,null);throw; }
@@ -195,16 +197,20 @@ namespace StadiumDuoSetup
             var files=extras.ToList();
             if(!shared) files.AddRange(core.OrderBy(x=>x.Key=="winhttp.dll"?1:0));
             files.Add(new KeyValuePair<string,byte[]>(Receipt,Encoding.ASCII.GetBytes("StadiumDuo/1 "+(shared?"shared":"bundled"))));
-            bool upgrade=false;
+            string previous=null;
             var missing=new List<KeyValuePair<string,byte[]>>();
             foreach(var pair in files)
             {
                 string dest=Resolve(root,pair.Key);
                 if(!File.Exists(dest)) { missing.Add(pair);continue; }
-                if(pair.Key==Mod && Hash(File.ReadAllBytes(dest))==Previous) {upgrade=true;continue;}
+                if(pair.Key==Mod)
+                {
+                    string hash=Hash(File.ReadAllBytes(dest));
+                    if(CanUpgrade(hash)) {previous=hash;continue;}
+                }
                 if(!MatchFile(dest,pair.Value)) throw new IOException(T("Файл уже занят. Изменений нет. ","Existing file. No changes. ")+pair.Key);
             }
-            if(!upgrade && missing.Count==0) return T("Мод уже установлен. Откройте меню по F6.","Already installed. Press F6 in game.");
+            if(previous==null && missing.Count==0) return T("Мод уже установлен. Выберите «Мультиплеер» или нажмите F6.","Already installed. Select Multiplayer or press F6.");
             string backup=Backup();
             var added=new Stack<string>();
             try
@@ -215,10 +221,10 @@ namespace StadiumDuoSetup
                     WriteNew(dest,pair.Value); added.Push(dest);
                     if(!MatchFile(dest,pair.Value)) throw new IOException("Verification failed • "+pair.Key);
                 }
-                if(upgrade)Upgrade(plugin,extras[Mod]);
+                if(previous!=null)Upgrade(plugin,extras[Mod],previous);
             }
             catch { foreach(string p in added) try{File.Delete(p);}catch(IOException){} throw; }
-            return T("Готово. Запустите игру через Steam и нажмите F6.","Installed. Launch the game through Steam and press F6.")+
+            return T("Готово. Запустите игру через Steam. Выберите «Мультиплеер» или нажмите F6.","Installed. Launch through Steam. Select Multiplayer or press F6.")+
                 (backup==""?"":Environment.NewLine+T("Копия сохранений  ","Save backup  ")+backup);
         }
     }
@@ -244,7 +250,7 @@ namespace StadiumDuoSetup
         {
             AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-            BackColor=navy;Text="Stadium Duo   •   0.2.0";ClientSize=new Size(604,380);
+            BackColor=navy;Text="Stadium Duo   •   0.2.1";ClientSize=new Size(604,380);
             Font=new Font("Segoe UI",10);
             TextBlock("STADIUM DUO",26,17,300,51,20,Color.White,true);
             TextBlock("STEAM    /    1.0.5    /    x64",390,23,195,40,10,amber,true);

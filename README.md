@@ -2,19 +2,19 @@
 
 **Кооператив для 2–4 игроков в Fire Up the Stadium через Steam.** Откройте стадион для трёх друзей. Каждый может восстанавливать кресла, ставить технику и тратить общие деньги. Покупки применяются у всех без подтверждения хоста.
 
-[Скачать установщик 0.2.0 для Windows x64](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.0/StadiumDuo-0.2.0-Setup.exe) · [Релиз и контрольные суммы](https://github.com/Flipperside/StadiumDuo/releases/tag/v0.2.0) · [English](#english)
+[Скачать установщик 0.2.1 для Windows x64](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.1/StadiumDuo-0.2.1-Setup.exe) · [Релиз и контрольные суммы](https://github.com/Flipperside/StadiumDuo/releases/tag/v0.2.1) · [English](#english)
 
 Это неофициальная экспериментальная версия для [Fire Up the Stadium в Steam](https://store.steampowered.com/app/5563270/) версии 1.0.5, сборка 27486494. У каждого игрока должна быть своя копия игры. Каждый гость должен быть в друзьях у хоста в Steam.
 
 ## Установка и обновление
 
-1. Закройте игру. Скачайте и запустите **StadiumDuo-0.2.0-Setup.exe** на каждом компьютере. Проверьте путь и нажмите **Установить или обновить**. Если нужно, укажите папку с файлом `Fire Up the Stadium.exe` через кнопку **…**.
-2. Установщик включает BepInEx 5.4.23.6 и обновляет официальную сборку мода 0.1.0 без удаления. **У всей группы должна быть версия 0.2.0.** Подключиться со старой версией нельзя.
-3. Запустите игру через Steam. Загрузите стадион, на котором собираетесь играть.
+1. Закройте игру. Скачайте и запустите **StadiumDuo-0.2.1-Setup.exe** на каждом компьютере. Проверьте путь и нажмите **Установить или обновить**. Если нужно, укажите папку с файлом `Fire Up the Stadium.exe` через кнопку **…**.
+2. Установщик включает BepInEx 5.4.23.6 и обновляет сборки 0.1.0 и 0.2.0 без удаления. Версии 0.2.0 и 0.2.1 совместимы между собой. С версии 0.1.0 нужно обновиться.
+3. Запустите игру через Steam. В главном меню нажмите **Мультиплеер** под кнопкой **Новая игра**. Это же окно открывается по **F6** во время игры.
 
 ## Как играть
 
-- **Хост** нажимает **F6 → Открыть свой стадион → Пригласить через Steam**. Откройте F6 повторно, чтобы пригласить ещё друзей во время игры.
+- **Хост** выбирает **Мультиплеер → Открыть свой стадион → Пригласить через Steam**. Откройте F6 повторно, чтобы пригласить ещё друзей во время игры.
 - **Гости** принимают приглашение в Steam и выбирают **Принять приглашение Steam** в меню мода. Также можно выбрать стадион друга по **F6**. Если оверлей выключен, хост нажимает **Копировать номер** и отправляет его гостям. Скопируйте полученный номер и нажмите **Войти по номеру из буфера обмена**.
 - **F6** открывает меню с участниками. Цвет рядом с именем соответствует каске и жилету. Нажмите **F6** или **Esc**, чтобы закрыть меню. Во время игры в правом верхнем углу виден только пинг. Гость видит задержку до хоста, хост видит наибольшую задержку среди подключённых гостей.
 - Если стадион выглядит по-разному, гость может нажать **F6 → Загрузить стадион заново**. Остальные продолжают играть.
@@ -38,15 +38,15 @@
 ## Удаление и диагностика
 
 - Закройте игру, снова запустите установщик и нажмите **Удалить мод**. Если добавлены другие плагины, общий загрузчик останется. Установщик не удаляет прогресс. Папки с журналами и настройками BepInEx могут остаться.
-- Если уже установлен совместимый BepInEx 5 x64, можно вручную скопировать [StadiumDuo.dll](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.0/StadiumDuo.dll) в `BepInEx\plugins`. Для ручного удаления уберите только эту DLL. Изменённые и сторонние загрузчики установщик не заменяет.
+- Если уже установлен совместимый BepInEx 5 x64, можно вручную скопировать [StadiumDuo.dll](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.1/StadiumDuo.dll) в `BepInEx\plugins`. Для ручного удаления уберите только эту DLL. Изменённые и сторонние загрузчики установщик не заменяет.
 - Если не открывается **F6**, проверьте версию игры и файл `BepInEx\LogOutput.log`. При обновлении игры проверка сборки может остановить загрузку мода. В [сообщении об ошибке](https://github.com/Flipperside/StadiumDuo/issues) укажите версии, количество игроков, роль и последовательность действий. Скройте личные пути и идентификаторы перед публикацией логов.
 
 ## English
 
-**Stadium Duo adds Steam co-op for 2–4 players to Fire Up the Stadium.** Experimental Windows x64 build for Steam version 1.0.5 (27486494). Each player needs a copy of the game, matching mod versions and a separate Steam account. Each guest must be a Steam friend of the host.
+**Stadium Duo adds Steam co-op for 2–4 players to Fire Up the Stadium.** Experimental Windows x64 build for Steam version 1.0.5 (27486494). Each player needs a copy of the game, compatible mod versions and a separate Steam account. Each guest must be a Steam friend of the host.
 
-1. Close the game on all PCs. Run the [installer](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.0/StadiumDuo-0.2.0-Setup.exe), check the game folder, then select **Install or update**. BepInEx is included. This updates the original 0.1.0 release in place. Everyone must use 0.2.0.
-2. Launch from Steam. The host loads the desired stadium, presses **F6**, selects **Host a stadium**, then **Invite via Steam**. Repeat to invite more people.
+1. Close the game on all PCs. Run the [installer](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.1/StadiumDuo-0.2.1-Setup.exe), check the game folder, then select **Install or update**. BepInEx is included. This updates 0.1.0 and 0.2.0 in place. Players using 0.2.0 and 0.2.1 can play together. Players on 0.1.0 must update.
+2. Launch from Steam. Choose **Multiplayer** directly below **New Game**, or press **F6**. The host selects **Host a stadium**, then **Invite via Steam**. Repeat to invite more people.
 3. Guests accept the Steam invitation and select **Accept Steam invite** in the panel. You can also select a friend’s stadium or copy the lobby ID and use **Join with lobby ID from clipboard**.
 4. **F6** shows the roster and uniform colours. Close it with **F6** or **Esc**. Guests see their latency to the host in the top right. The host sees the highest connected guest latency.
 5. Everyone can restore seats, build and spend shared money. Upgrades and tool ownership are shared automatically. Movement, selected tools and personal fuel are independent.
@@ -54,7 +54,7 @@
 
 Only play with trusted Steam friends. Any friend of the host can fill a free slot, spend money and change the layout. Simultaneous edits to the same group may need a retry. Guests can use **Resync stadium** to reload independently. Machine animation, late game automation and complex layouts are experimental. Customize stadium colours outside co-op. Host migration and a shared finale are unsupported. Four local game processes were tested over a test transport. Four-account internet play is still unverified.
 
-Run setup again to uninstall. Existing compatible loaders can use the standalone [DLL](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.0/StadiumDuo.dll) in `BepInEx\plugins`. Installer and mod are unsigned. This project is unofficial and has no affiliation with the game developer or Valve.
+Run setup again to uninstall. Existing compatible loaders can use the standalone [DLL](https://github.com/Flipperside/StadiumDuo/releases/download/v0.2.1/StadiumDuo.dll) in `BepInEx\plugins`. Installer and mod are unsigned. This project is unofficial and has no affiliation with the game developer or Valve.
 
 ## Build and verification
 
