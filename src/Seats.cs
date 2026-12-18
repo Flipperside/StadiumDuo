@@ -159,19 +159,29 @@ namespace StadiumDuo
                 else db.SetRestore(i,f);
             }
         }
-        void ReadStrokes(BinaryReader r)
+        void ReadStrokes(Peer source,BinaryReader r)
         {
             int n=r.ReadUInt16();
             if (n>800) throw new InvalidDataException();
+            var relay=owner && peers.Count>1 ? new List<Stroke>(n) : null;
             for(int j=0;j<n;j++)
             {
                 int i=r.ReadInt32(); var a=r.Vec(); var b=r.Vec(); float radius=r.Number(64), amount=r.Number(32);
                 bool brush=r.ReadBoolean(), manual=r.ReadBoolean();
                 if(!ValidSeat(i) || db.IsRestored(i) || radius<=0 || amount<=0 || (owner && !manual)) continue;
+                relay?.Add(new Stroke{seat=i,from=a,to=b,radius=radius,amount=amount,brush=brush,manual=manual});
                 if(manual) SeatWorkSource.Mark(i,SeatWorkKind.Manual);
                 db.AddHeat(i,Mathf.Min(amount,1));
                 SeatPaintAtlas.Instance?.AddStroke(i,a,b,radius,amount,brush,0);
             }
+            if(relay!=null && relay.Count>0) Send(Op.Strokes,w=>{
+                w.Write((ushort)relay.Count);
+                foreach(var s in relay)
+                {
+                    w.Write(s.seat);w.Vec(s.from);w.Vec(s.to);
+                    w.Write(s.radius);w.Write(s.amount);w.Write(s.brush);w.Write(s.manual);
+                }
+            },true,source);
         }
     }
 }

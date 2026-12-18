@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Stadium Duo Setup")]
 [assembly: AssemblyProduct("Stadium Duo")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 namespace StadiumDuoSetup
 {
@@ -24,6 +24,7 @@ namespace StadiumDuoSetup
         public const string Game="Fire Up the Stadium";
         const string Target="13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
         const string LoaderHash="6C57A714A892EFB4E9E1FEF63D608A3391F30EC984031C465404E4EE381A0755";
+        const string Previous="4D4EFD7E3600B829480E8DA27A324859D9F97974BD0582E50F9B6C4A456BBE79";
         const string Mod=@"BepInEx\plugins\StadiumDuo.dll";
         const string Receipt=@"BepInEx\StadiumDuo.install";
         public static string T(string ru,string en) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ru"?ru:en;
@@ -92,7 +93,13 @@ namespace StadiumDuoSetup
         static void Validate(string root,bool install)
         {
             if(!File.Exists(Path.Combine(root,Game+".exe"))) throw new IOException(T("Укажите папку с файлом игры.","Choose the folder containing the game executable."));
-            if(Process.GetProcessesByName(Game).Length!=0) throw new IOException(T("Закройте игру и повторите.","Close the game and retry."));
+            foreach(var process in Process.GetProcessesByName(Game))
+            using(process)
+            {
+                if(process.HasExited) continue;
+                if(string.Equals(process.MainModule.FileName,Path.Combine(root,Game+".exe"),StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(T("Закройте игру и повторите.","Close the game and retry."));
+            }
             if(!install) return;
             string dll=Path.Combine(root,Game+@"_Data\Managed\FireUpTheStadium.dll");
             if(!File.Exists(dll) || Hash(File.ReadAllBytes(dll))!=Target)
@@ -127,6 +134,27 @@ namespace StadiumDuoSetup
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             using(var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 try { f.Write(data,0,data.Length);f.Flush(true); } catch { f.Dispose();File.Delete(path);throw; }
+        }
+        // Only a known release is eligible. Keep the old binary until the replacement verifies.
+        static void Upgrade(string plugin,byte[] next)
+        {
+            string temp=plugin+"."+Guid.NewGuid().ToString("N");
+            string backup=temp+".previous";
+            WriteNew(temp,next);
+            try
+            {
+                if(!MatchFile(temp,next) || Hash(File.ReadAllBytes(plugin))!=Previous)
+                    throw new IOException("Plug-in changed during installation");
+                File.Replace(temp,plugin,backup);
+                try
+                {
+                    if(!MatchFile(plugin,next) || Hash(File.ReadAllBytes(backup))!=Previous)
+                        throw new IOException("Upgrade verification failed");
+                }
+                catch { File.Replace(backup,plugin,null);throw; }
+                try { File.Delete(backup); } catch(IOException){} catch(UnauthorizedAccessException){}
+            }
+            finally { if(File.Exists(temp))File.Delete(temp); }
         }
         public static string Apply(string directory,bool install)
         {
@@ -167,14 +195,16 @@ namespace StadiumDuoSetup
             var files=extras.ToList();
             if(!shared) files.AddRange(core.OrderBy(x=>x.Key=="winhttp.dll"?1:0));
             files.Add(new KeyValuePair<string,byte[]>(Receipt,Encoding.ASCII.GetBytes("StadiumDuo/1 "+(shared?"shared":"bundled"))));
+            bool upgrade=false;
             var missing=new List<KeyValuePair<string,byte[]>>();
             foreach(var pair in files)
             {
                 string dest=Resolve(root,pair.Key);
                 if(!File.Exists(dest)) { missing.Add(pair);continue; }
+                if(pair.Key==Mod && Hash(File.ReadAllBytes(dest))==Previous) {upgrade=true;continue;}
                 if(!MatchFile(dest,pair.Value)) throw new IOException(T("Файл уже занят. Изменений нет. ","Existing file. No changes. ")+pair.Key);
             }
-            if(missing.Count==0) return T("Мод уже установлен. Откройте меню по F6.","Already installed. Press F6 in game.");
+            if(!upgrade && missing.Count==0) return T("Мод уже установлен. Откройте меню по F6.","Already installed. Press F6 in game.");
             string backup=Backup();
             var added=new Stack<string>();
             try
@@ -185,6 +215,7 @@ namespace StadiumDuoSetup
                     WriteNew(dest,pair.Value); added.Push(dest);
                     if(!MatchFile(dest,pair.Value)) throw new IOException("Verification failed • "+pair.Key);
                 }
+                if(upgrade)Upgrade(plugin,extras[Mod]);
             }
             catch { foreach(string p in added) try{File.Delete(p);}catch(IOException){} throw; }
             return T("Готово. Запустите игру через Steam и нажмите F6.","Installed. Launch the game through Steam and press F6.")+
@@ -196,7 +227,7 @@ namespace StadiumDuoSetup
     {
         readonly TextBox path=new TextBox();
         readonly Label status=new Label();
-        readonly Color amber=Color.FromArgb(255,154,50), navy=Color.FromArgb(16,23,34);
+        readonly Color amber=Color.FromArgb(255,140,38), navy=Color.FromArgb(26,32,56);
         Label TextBlock(string caption,int x,int y,int width,int height,float size,Color color,bool bold=false)
         {
             var l=new Label{Text=caption,Bounds=new Rectangle(x,y,width,height),Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular),ForeColor=color,TextAlign=ContentAlignment.MiddleLeft};
@@ -204,7 +235,7 @@ namespace StadiumDuoSetup
         }
         Button AddButton(string label,int x,int y,int w,int h,bool primary,Action action)
         {
-            var b=new Button{Text=label,Bounds=new Rectangle(x,y,w,h),ForeColor=primary?navy:Color.White,BackColor=primary?amber:Color.FromArgb(42,57,76),
+            var b=new Button{Text=label,Bounds=new Rectangle(x,y,w,h),ForeColor=primary?navy:Color.White,BackColor=primary?amber:Color.FromArgb(76,87,128),
                 Cursor=Cursors.Hand,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI",10,FontStyle.Bold)};
             b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>action();Controls.Add(b);return b;
         }
@@ -213,12 +244,11 @@ namespace StadiumDuoSetup
         {
             AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-            BackColor=navy;Text="Stadium Duo   •   0.1.0";ClientSize=new Size(604,380);
+            BackColor=navy;Text="Stadium Duo   •   0.2.0";ClientSize=new Size(604,380);
             Font=new Font("Segoe UI",10);
-            for(int i=0;i<3;i++) Controls.Add(new Panel{BackColor=amber,Bounds=new Rectangle(28+i*10,44-7*i,7,14+7*i)});
-            TextBlock("STADIUM  DUO",70,17,300,51,20,Color.White,true);
+            TextBlock("STADIUM DUO",26,17,300,51,20,Color.White,true);
             TextBlock("STEAM    /    1.0.5    /    x64",390,23,195,40,10,amber,true);
-            TextBlock(T("Кооператив для двух игроков  •  Стадион сохраняется у хоста","Two-player co-op  •  The host keeps the stadium"),26,72,555,32,11,Color.Gainsboro);
+            TextBlock(T("Кооператив до 4 игроков  •  Стадион сохраняется у хоста","Co-op for up to 4 players  •  The host keeps the stadium"),26,72,555,32,11,Color.Gainsboro);
             TextBlock(T("ПАПКА ИГРЫ","GAME FOLDER"),26,124,500,24,9,Color.LightSteelBlue,true);
             path.SetBounds(29,154,482,31);path.Font=new Font("Segoe UI",11);path.BorderStyle=BorderStyle.FixedSingle;
             path.Text=Package.Locate();Controls.Add(path);
@@ -226,13 +256,13 @@ namespace StadiumDuoSetup
                 using(var dialog=new FolderBrowserDialog{SelectedPath=path.Text,ShowNewFolderButton=false})
                     if(dialog.ShowDialog(this)==DialogResult.OK) path.Text=dialog.SelectedPath;
             });
-            AddButton(T("Установить","Install"),28,205,345,46,true,()=>Run(true));
+            AddButton(T("Установить или обновить","Install or update"),28,205,345,46,true,()=>Run(true));
             AddButton(T("Удалить мод","Uninstall mod"),385,205,191,46,false,()=>Run(false));
             status=TextBlock(T("Закройте игру перед установкой. BepInEx 5.4.23.6 уже внутри. Установщик сделает копию имеющихся сохранений.","Close the game first. Includes BepInEx 5.4.23.6. Setup backs up any existing saves."),26,264,552,94,10,Color.LightSteelBlue);
         }
         void Run(bool install)
         {
-            try{status.Text=Package.Apply(path.Text,install);status.ForeColor=Color.Aquamarine;}
+            try{status.Text=Package.Apply(path.Text,install);status.ForeColor=Color.LightGreen;}
             catch(Exception e){status.ForeColor=Color.LightSalmon;status.Text=e.Message;}
         }
         [STAThread]

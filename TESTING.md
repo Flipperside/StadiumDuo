@@ -1,31 +1,31 @@
-# Verification for 0.1.0
+# Verification for 0.2.0
 
-## What was exercised
+## Four-process integration run
 
-The integration run used two Windows game processes on one machine with separate save paths and a test transport that passed the binary messages between processes. The release uses Steam Networking Messages. The test driver and test balances are absent from the shipped DLL.
+Four isolated Windows copies of Fire Up the Stadium 1.0.5 loaded BepInEx and an instrumented build of the mod. Each had a separate save directory. A local file transport carried the mod’s binary packets between game processes. The test disabled Steam, supplied identities and drove actions through game methods. The release uses Steam Networking Messages and contains no test driver.
 
 | Check | Observed result |
 | --- | --- |
-| Join an existing stadium | Both instances loaded a layout with 20,876 seats. |
-| Independent player rendering | Both instances spawned a partner and displayed the name tag. |
-| Restore a seat on each side | Both databases reported both seats complete. |
-| Partial coverage after resync | Both sides reported 0.4313726 and 0.2862745 on two test seats. |
-| Purchase a tool | Both inventories owned the match and lighter. Different tools remained equipped. |
-| Upgrade on both sides | Both trees converged. The same 400-cent request sent twice advanced one level and charged 400 cents. |
-| Construction and fuel | A station, one rail and two robots appeared in both games. A guest fuel transfer of 0.1 L reached the host. |
-| Reload from host | The layout, balances, three upgrade levels, tools and partial seats matched. |
-| Guest leaves | Guest's original balance of 777 cents, empty upgrade tree and local saving returned. |
-| Steam | A real friends-only lobby was created and closed. A Steam Networking Messages self-message was delivered and released. |
-| Setup | Steam library detection, clean install, reinstall, uninstall, mismatched game build, loader conflict and preservation of another plug-in were tested on disposable installations. |
+| Join an existing stadium | Two guests joined a host. A third joined after the first purchases. All four loaded a layout with 20,876 seats. |
+| Independent avatars | Each process built three partner models and received positions for each. |
+| Simultaneous upgrade | Two guests requested the same 200-cent level. The host applied one level. The four upgrade trees matched. |
+| Tool purchase | All four inventories contained the match and lighter. Different players could keep different tools selected. |
+| Shared restoration | All four databases reported the same four completed test seats. |
+| Guest construction | One guest placed a robot. A different guest placed a rail. All four reported one robot, one rail and a balance of 24,998,710 cents. |
+| Single guest resync | After reloading from the host, all four showed the same balance, upgrades, tool ownership, seats, robot and rail. |
+| One guest leaves | The three remaining processes recorded the next completed seat and 24,998,830 cents. |
+| Return to local games | Guest saving was suppressed while visiting. Each guest returned to the original balance of 779, 780 or 781 cents, with local saving enabled, no upgrades and no shared construction. |
+| UI | Rendered the F6 browser, four-person party and ping label in the game using a test camera and simulated lobby data. Verified the game’s font, button hit test and panel close action. |
+| Installer | Steam folder detection, fresh installation, direct upgrade from the released 0.1.0 DLL, repeated installation, removal, unsupported build, loader conflict, unknown DLL and preservation of another plug-in passed on disposable installations. |
 
-The tests called game methods directly in places. They do not prove every shop screen, input mode or late-game automation path. The Steam loopback did not involve a second user.
+The runs used controlled actions and local delivery. They do not measure Steam latency or packet loss. A four-account internet session, all input modes and late-game automation remain unverified.
 
-## Two-account checklist
+## Steam checklist
 
-1. Use distinct Steam accounts that are friends. Check game version and mod version on both PCs. Keep a separate copy of the host save.
-2. Launch from Steam. Start a lobby on the host's stadium. Try joining by invitation, Steam friend list and lobby ID in separate sessions.
-3. Confirm both players move independently. Work on opposite sides, then on one seat at once. Check restoration, rewards and partial coverage.
-4. Buy a tool as the guest. Buy an upgrade as the host. Try buying the same level simultaneously. Confirm both level counters and the single debit.
-5. Place and pick up a rail, a cart and a robot from each side. Check remaining stock and earnings. Refill a machine. Try simultaneous edits to the same group.
-6. Reload the stadium from the guest menu. Check layout, doors, keys, modules and balance. Stop the host abruptly on a disposable save and verify that the guest returns to the local game.
-7. Reopen the host's save, reconnect and verify persistence. Record any differences and include the game build, mod version and player role in a report.
+1. Use four distinct accounts and matching mod versions. Add each guest as a Steam friend of the host. Back up the host save.
+2. Launch from Steam. Join the host via invitation, the F6 list and a copied lobby ID. Join the fourth player after a purchase. Verify Steam blocks a fifth member.
+3. Check all player colours and independent movement. Compare the host HUD to the largest guest ping in F6. Confirm the label disappears when the last guest leaves.
+4. Work on opposite sides, then on one seat at once. Check rewards and partial coverage. Buy the same upgrade simultaneously and verify one debit.
+5. Place and pick up rails, carts and robots from each client. Compare stock, fuel and earnings. Try concurrent edits to the same group.
+6. Resync one guest. Disconnect another and rejoin while the others continue. Verify layout, doors, keys, modules and balance.
+7. Test a host disconnect on a disposable save. Verify personal saves after leaving and shared progress when the host reopens the stadium. Include game build, mod version, player count and role in reports.

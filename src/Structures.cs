@@ -104,12 +104,12 @@ namespace StadiumDuo
             }
             observed=now;
         }
-        void Publish(JObject data,int mask,long cost,bool ack,bool rejected)
+        void Publish(JObject data,int mask,long cost,bool ack,bool rejected,Peer only=null,Peer except=null)
         {
             var msg=new JObject {["mask"]=mask,["revision"]=new JArray(revisions),["cost"]=cost,["ack"]=ack,["reject"]=rejected};
             for(int i=0;i<groups.Length;i++)
                 if((mask&(1<<i))!=0) foreach(var field in groups[i]) msg[field]=data[field];
-            SendBlob(Op.Structures,msg.ToString(Formatting.None));
+            SendBlob(Op.Structures,msg.ToString(Formatting.None),only,except);
         }
         static void ValidateToken(JToken value,int depth=0)
         {
@@ -150,7 +150,7 @@ namespace StadiumDuo
             return true;
         }
         static Vector3 Position(JToken p) => new Vector3((float)p["x"],(float)p["y"],(float)p["z"]);
-        void ReadStructure(string json)
+        void ReadStructure(Peer source,string json)
         {
             if(observed==null) return;
             var msg=JObject.Parse(json);
@@ -173,7 +173,8 @@ namespace StadiumDuo
                     nextBalance=nextProgress=0; sentCents=-1;
                 }
                 var state=Capture(); observed=Signatures(state);
-                Publish(state,mask|(1<<Items),0,true,!ok);
+                Publish(state,mask|(1<<Items),0,true,!ok,source);
+                if(ok) Publish(state,mask|(1<<Items),0,false,false,null,source);
                 if(!ok) { sentCents=-1; nextBalance=0; }
             }
             else
@@ -232,7 +233,7 @@ namespace StadiumDuo
                 if(Has(3))
                 {
                     var existing=(JArray)before["robots"]; var next=(JArray)state["robots"];
-                    if(next.Count>=existing.Count && existing.Select((a,i)=>(string)a["def"]==(string)next[i]["def"]).All(x=>x))
+                    if(!(bool)msg["reject"] && next.Count>=existing.Count && existing.Select((a,i)=>(string)a["def"]==(string)next[i]["def"]).All(x=>x))
                     {
                         for(int i=0;i<existing.Count;i++) next.RemoveAt(0);
                     }

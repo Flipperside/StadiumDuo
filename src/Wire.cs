@@ -9,19 +9,19 @@ namespace StadiumDuo
     internal enum Op : byte
     {
         Hello = 1, World, Ready, Ping, Bye, Pose, Strokes, Seats, Economy, Command, Result,
-        Progress, Structures, Machines, Rejoin, Pong, Mask
+        Progress, Structures, Machines, Rejoin, Pong, Mask, Roster
     }
     internal enum ActionId : byte { Upgrade, Tool, Fuel, Station, Key, Door, TakeModule, Equip, Stash, Litter, BotFuel, CartFuel }
 
     internal static class Wire
     {
-        internal const int Version = 1, MaxPacket = 48 * 1024, MaxBlob = 8 * 1024 * 1024;
-        internal const int Magic = 0x53445531;
-        internal static byte[] Packet(Op op, ulong session, uint seq, Action<BinaryWriter> payload)
+        internal const int Header = 25, MaxPacket = 48 * 1024, MaxBlob = 8 * 1024 * 1024;
+        internal const int Magic = 0x53445532;
+        internal static byte[] Packet(Op op, ulong session, ulong nonce, uint seq, Action<BinaryWriter> payload)
         {
             using var m = new MemoryStream(128);
             using var w = new BinaryWriter(m);
-            w.Write(Magic); w.Write(session); w.Write((byte)op); w.Write(seq);
+            w.Write(Magic); w.Write(session); w.Write(nonce); w.Write((byte)op); w.Write(seq);
             payload?.Invoke(w);
             if (m.Length > MaxPacket) throw new InvalidDataException("Packet too large");
             return m.ToArray();
@@ -64,7 +64,7 @@ namespace StadiumDuo
         }
     }
 
-    // One ordered reliable channel. Only the owner can initiate a state transfer.
+    // Each connection reassembles its own ordered stream of compressed chunks.
     internal sealed class Transfer
     {
         byte[] buffer;

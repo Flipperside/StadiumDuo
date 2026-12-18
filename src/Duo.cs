@@ -26,7 +26,7 @@ namespace StadiumDuo
     [BepInProcess("Fire Up the Stadium.exe")]
     public sealed partial class Duo : BaseUnityPlugin
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         internal const uint AppId = 5563270;
         internal const string BuildKey = Version + "-27486494";
         const string AssemblyHash = "13A023734305B7F02F0F26F31B6589D513424D4179FD49290A4A2CE3241183CE";
@@ -37,18 +37,14 @@ namespace StadiumDuo
         internal bool CanConnect => compatible && initialized && !InSession && !loading && !SaveSystem.SavingBlocked &&
             !SaveSystem.Suppressed && !SaveRunner.Instance.IsWriting && world.Loaded && !world.Failed && seats.Loaded && !seats.LayoutMismatch;
         internal bool IsOwner => owner;
-        bool owner, live, applying, loading, compatible, wasBackground, quitting, paired, transferring;
+        bool owner, live, applying, loading, compatible, wasBackground, quitting, transferring;
         ulong room;
         string failure;
-        uint sent, received, poseSent, poseReceived;
-        float lastRx, lastPing, lastHello, transferAt, clock, readyAt;
-        int ping;
+        float clock, readyAt;
         SteamLink link;
         SaveFile guestWorld;
-        readonly Queue<byte[]> outgoing = new Queue<byte[]>();
         readonly Queue<byte[]> deferred = new Queue<byte[]>();
-        int backlog, deferredBytes;
-        Transfer transfer = new Transfer();
+        int deferredBytes;
         internal static T Find<T>() where T : UnityEngine.Object => UnityEngine.Object.FindFirstObjectByType<T>();
         internal static T Section<T>() where T: class, ISaveSection => SaveSystem.RegisteredSections.OfType<T>().FirstOrDefault();
         SeatDatabase db;
@@ -117,8 +113,8 @@ namespace StadiumDuo
                 if (!SaveSystem.Suppressed || SaveSystem.Loaded != guestWorld || world.Failed || seats.LayoutMismatch || Section<VaultSaveSection>().Failed)
                 { Fail("Save / layout mismatch"); return; }
                 InitializeStructures();
-                loading = false; live = true;
-                while (deferred.Count > 0 && failure == null) Decode(deferred.Dequeue());
+                loading = false; live = true; server.Ready=true;
+                while (deferred.Count > 0 && failure == null) Decode(server,deferred.Dequeue());
                 deferredBytes = 0;
                 Send(Op.Ready, w=>w.Write(db.FullStadiumCount));
                 Notice(T("Вы в гостях  •  Сохранение у хоста", "Connected  •  Host saves this stadium"));
@@ -130,7 +126,8 @@ namespace StadiumDuo
             try
             {
                 clock = Now;
-                if (Keyboard.current != null && Keyboard.current.f6Key.wasPressedThisFrame) { if (panel) ClosePanel(); else OpenPanel(); }
+                var keyboard=Keyboard.current;
+                if (keyboard!=null && keyboard.f6Key.wasPressedThisFrame) { if (panel) ClosePanel(); else OpenPanel(); }
                 if (!compatible || quitting) return;
                 if (!initialized) Bind();
                 if (SteamService.Available && link == null && SteamUtils.GetAppID().m_AppId == AppId)
@@ -140,21 +137,16 @@ namespace StadiumDuo
                     Log("Steam initialized");
                 }
                 link?.Poll();
+                if(InSession) TickPeers();
                 if (failure != null)
                 {
-                    string reason = failure; failure = null; StopSession(reason); return;
+                    bool showReason=panel && !Visiting;
+                    string reason = failure; failure = null;
+                    StopSession(reason);
+                    if(showReason) OpenPanel();
+                    return;
                 }
                 if (!InSession) return;
-                if (paired)
-                {
-                    if (clock - lastRx > (live && !transferring ? 25 : 60) || (transferring && owner && clock - transferAt > 90)) { Fail(T("Связь потеряна", "Connection timed out")); return; }
-                    if (!owner && !Visiting && !transferring && clock - lastHello > 2)
-                    {
-                        lastHello = clock;
-                        Send(Op.Hello, w=> {w.Write(BuildKey); w.Write(SeatsSaveSection.LayoutHash(db, db.FullStadiumCount));});
-                    }
-                    if (clock - lastPing > 1) { lastPing = clock; Send(Op.Ping, w=>w.Write(clock)); }
-                }
                 if (initialized && live)
                 {
                     if(!owner && hostTime>=0 && db.Progress01<1) hostTime+=Time.unscaledDeltaTime;
@@ -167,25 +159,20 @@ namespace StadiumDuo
             }
             catch (Exception e) { Logger.LogError(e); if (InSession) { try { StopSession("Sync • " + e.GetType().Name); } catch { Fail("Connection lost"); } } }
         }
-        internal void Begin(bool host, ulong id)
+        internal void Begin(bool host, ulong id,ulong localId,string name)
         {
-            room = id; owner = host; paired = live = transferring = false;
+            room = id; owner = host; live = transferring = backedUp = false;
+            localSlot=0;self=localId;localName=CleanName(name);
             wasBackground = Application.runInBackground; Application.runInBackground = true;
-            sent = received = poseSent = poseReceived = 0; ping = 0; lastHello = -10;
             ResetProgress(); ResetSeats(); ResetStructures();
             if (owner && menu && menu.IsOpen) menu.Resume();
             if (host) OpenPanel();
             Log(host ? "Lobby created" : "Lobby joined");
         }
-        internal void PeerArrived()
-        {
-            paired = true; lastRx = Now; lastPing = Now;
-            Log("Peer joined lobby");
-        }
         internal void StopSession(string message)
         {
             bool hadGuest = Visiting;
-            if (paired && failure==null)
+            if (peers.Count!=0 && failure==null)
             {
                 try
                 {
@@ -202,9 +189,9 @@ namespace StadiumDuo
             link?.Leave();
             ClosePanel();
             if (InSession) Application.runInBackground = wasBackground;
-            paired = false; room = 0; live = false; transferring = false; loading = false;
-            outgoing.Clear(); deferred.Clear(); deferredBytes = backlog = 0; transfer = new Transfer();
-            DropAvatar(); ResetSeats(); ResetProgress(); ResetStructures();
+            peers.Clear();server=null;room = 0; live = false; transferring = false; loading = false;
+            deferred.Clear(); deferredBytes = 0;
+            DropAvatars(); ResetSeats(); ResetProgress(); ResetStructures();
             if (hadGuest && !quitting)
             {
                 SaveSystem.SuppressUntilReload();
@@ -226,7 +213,7 @@ namespace StadiumDuo
         }
         void Reload(bool resume)
         {
-            ClosePanel(); DropAvatar();
+            ClosePanel(); DropAvatars();
             AccessTools.Field(typeof(MainMenuController), "s_enterGameAfterLoad").SetValue(null, resume);
             if (db != null) db.RestoreChanged -= ChangedSeat;
             db = null; player = null; readyAt = Now + .3f;
@@ -241,18 +228,22 @@ namespace StadiumDuo
             Directory.CreateDirectory(dest);
             File.Copy(src,Path.Combine(dest,"save.fus"),false);
         }
-        void StartWorld()
+        void StartWorld(Peer recipient)
         {
-            if (transferring && Now - transferAt < 10) return;
-            transferring = true; transferAt = Now;
+            if(!live) {ResetSeats();ResetProgress();InitializeStructures();}
+            else CheckLayout();
+            recipient.Ready=false;
+            recipient.TransferAt=Now;
             var summary = new SaveSummary { cents=wallet.Cents, totalSeats = db.StadiumCount, restoredSeats=db.RestoredCount, progress01=db.Progress01 };
             SaveFile file;
             SaveSystem.FinalCapture = true;
             try { file = SaveSystem.BuildFile(SaveRunner.Instance.PlaySeconds, summary); }
             finally { SaveSystem.FinalCapture = false; }
             file.sections.RemoveAll(s => s.key == "achievements" || s.key == "finale" || SaveFormat.KnownVersion(s.key)<0);
-            SendBlob(Op.World, JsonUtility.ToJson(file));
-            ResetSeats(); ResetProgress(); InitializeStructures();
+            SendBlob(Op.World, JsonUtility.ToJson(file),recipient);
+            recipient.Streaming=true;
+            Publish(Capture(),(1<<groups.Length)-1,0,false,false,recipient);
+            sentProgress=null; sentCents=-1; nextBalance=nextProgress=0;
             live = true;
             Log("World sent • " + file.sections.Count + " sections");
         }
@@ -271,109 +262,6 @@ namespace StadiumDuo
             guestWorld = next; transferring = false; live = false; loading = true;
             ResetSeats(); ResetProgress(); ResetStructures();
             Reload(true);
-        }
-        void SendBlob(Op op, string text)
-        {
-            byte[] data = Wire.Pack(text);
-            const int step = 32000;
-            for (int i = 0; i < data.Length; i += step)
-                Send(op, w=>{w.Write(data.Length); w.Write(i); w.Write(data, i, Math.Min(data.Length-i,step));});
-        }
-        void Send(Op op, Action<BinaryWriter> payload = null, bool reliable = true)
-        {
-            if (!paired || failure!=null) return;
-            byte[] data = Wire.Packet(op, room, reliable ? ++sent : ++poseSent, payload);
-            if (!reliable) { Transmit(data,false); return; }
-            backlog += data.Length;
-            if (backlog > Wire.MaxBlob * 2) { Fail("Queue full"); return; }
-            outgoing.Enqueue(data);
-        }
-        bool Transmit(byte[] data, bool reliable)
-        {
-            return link != null && link.Send(data,reliable);
-        }
-        void Flush()
-        {
-            int budget = 128 * 1024;
-            while (outgoing.Count != 0 && budget > 0 && Transmit(outgoing.Peek(),true))
-            {
-                int n = outgoing.Dequeue().Length; budget -= n; backlog -= n;
-            }
-        }
-        internal void Receive(byte[] data)
-        {
-            if (!paired || failure != null || data.Length < 17 || data.Length > Wire.MaxPacket) return;
-            using var r = new BinaryReader(new MemoryStream(data));
-            if (r.ReadInt32()!=Wire.Magic || r.ReadUInt64()!=room) return;
-            Op type = (Op)r.ReadByte(); uint seq = r.ReadUInt32();
-            if (type==Op.Pose || type==Op.Machines)
-            {
-                if (seq<=poseReceived || !live || loading || !initialized) return;
-                poseReceived = seq;
-            }
-            else
-            {
-                if (seq<=received) return;
-                if (seq!=received+1) throw new InvalidDataException("Reliable sequence gap");
-                received = seq;
-            }
-            lastRx = Now;
-            if (type==Op.Bye) { Fail(T("Сеанс завершён","Session closed")); return; }
-            if (type==Op.Ping) { float n=r.Number(float.MaxValue); Send(Op.Pong,w=>w.Write(n)); return; }
-            if (type==Op.Pong) { ping = Mathf.Clamp(Mathf.RoundToInt((Now-r.Number(float.MaxValue))*1000),0,9999); return; }
-            if (loading)
-            {
-                if ((deferredBytes+=data.Length)>Wire.MaxBlob || deferred.Count>8192) throw new InvalidDataException("Loading queue");
-                deferred.Enqueue(data); return;
-            }
-            Decode(data);
-        }
-        void Decode(byte[] data)
-        {
-            using var r = new BinaryReader(new MemoryStream(data));
-            r.BaseStream.Position=12; Op type=(Op)r.ReadByte(); r.ReadUInt32();
-            if (owner && type==Op.Hello)
-            {
-                if (r.Text()!=BuildKey || r.ReadUInt32()!=SeatsSaveSection.LayoutHash(db, db.FullStadiumCount)) { Fail("Version / seat layout"); return; }
-                if (!live)
-                {
-                    if ((SaveSystem.Dirty || SaveRunner.Instance.IsWriting) && !SaveRunner.Instance.SaveNow(true))
-                    { Fail(T("Не удалось сохранить стадион","Could not save stadium"));return; }
-                    BackupHost();
-                    StartWorld();
-                }
-            }
-            else if (!owner && type==Op.World)
-            {
-                transferring=true;
-                string file = transfer.Read(type,r);
-                if (file!=null) EnterWorld(file);
-            }
-            else if (live && initialized)
-            {
-                applying = true;
-                try
-                {
-                    switch(type)
-                    {
-                        case Op.Ready when owner:
-                            if (r.ReadInt32()!=db.FullStadiumCount) throw new InvalidDataException("Layout");
-                            transferring=false; ClosePanel(); Notice(T("Друг на стадионе","Friend connected")); Log("Guest ready"); break;
-                        case Op.Pose: ReceivePose(r); break;
-                        case Op.Seats when !owner: ReadSeats(r); break;
-                        case Op.Strokes: ReadStrokes(r); break;
-                        case Op.Mask when !owner: ReadMask(r); break;
-                        case Op.Economy when !owner: ReadBalance(r); break;
-                        case Op.Command when owner: Execute(r); break;
-                        case Op.Result when !owner: Result(r); break;
-                        case Op.Progress when !owner: { string s=transfer.Read(type,r); if(s!=null) ApplyProgress(s); break; }
-                        case Op.Structures: { string s=transfer.Read(type,r); if(s!=null) ReadStructure(s); break; }
-                        case Op.Machines when !owner: ReadMachines(r); break;
-                        case Op.Rejoin when owner: if (!transferring && Now-transferAt>3) StartWorld(); break;
-                    }
-                }
-                finally { applying = false; }
-            }
         }
     }
 }

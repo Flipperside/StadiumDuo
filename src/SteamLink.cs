@@ -22,8 +22,10 @@ namespace StadiumDuo
         readonly Callback<SteamNetworkingMessagesSessionFailed_t> failures;
         internal CSteamID Lobby, Invitation;
         CSteamID target;
-        internal ulong Peer { get; private set; }
-        internal string Name { get; private set; }
+        readonly HashSet<ulong> connected=new HashSet<ulong>();
+        readonly HashSet<ulong> departed=new HashSet<ulong>();
+        readonly HashSet<ulong> present=new HashSet<ulong>();
+        internal int Count => Lobby.IsValid()?MM.GetNumLobbyMembers(Lobby):0;
         internal bool Busy { get; private set; }
         float started, check;
         readonly CSteamID me;
@@ -36,8 +38,7 @@ namespace StadiumDuo
             entered = CallResult<LobbyEnter_t>.Create(Entered);
             requests = Callback<SteamNetworkingMessagesSessionRequest_t>.Create(Accept);
             failures = Callback<SteamNetworkingMessagesSessionFailed_t>.Create(e => {
-                if (Peer != 0 && e.m_info.m_identityRemote.GetSteamID64() == Peer)
-                    mod.Fail("Steam P2P • " + e.m_info.m_eEndReason);
+                mod.PeerError(e.m_info.m_identityRemote.GetSteamID64(),"Steam P2P • " + e.m_info.m_eEndReason);
             });
             invites = Callback<GameLobbyJoinRequested_t>.Create(e => Offer(e.m_steamIDLobby));
             string[] args = Environment.GetCommandLineArgs();
@@ -58,7 +59,7 @@ namespace StadiumDuo
             if (Busy || Lobby.IsValid() || !mod.CanConnect) return;
             SteamNetworkingUtils.InitRelayNetworkAccess();
             Busy = true; started = Time.realtimeSinceStartup;
-            created.Set(MM.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, 2));
+            created.Set(MM.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, Duo.Capacity));
         }
         void Created(LobbyCreated_t result, bool error)
         {
@@ -68,7 +69,7 @@ namespace StadiumDuo
             hosting = true;
             if (!mod.CanConnect || !MM.SetLobbyData(Lobby, Tag, Duo.BuildKey))
             { mod.Fail("Lobby unavailable"); return; }
-            mod.Begin(true, Lobby.m_SteamID);
+            mod.Begin(true,Lobby.m_SteamID,me.m_SteamID,SteamFriends.GetPersonaName());
         }
         internal void Join(CSteamID id)
         {
@@ -89,7 +90,7 @@ namespace StadiumDuo
             { mod.Fail(mod.T("Проверьте дружбу и версии игры и мода", "Check friendship, game and mod versions")); return; }
             Invitation = CSteamID.Nil;
             hosting = false;
-            mod.Begin(false, id.m_SteamID);
+            mod.Begin(false,id.m_SteamID,me.m_SteamID,SteamFriends.GetPersonaName());
             SetPeer(host);
         }
         internal void Invite()
@@ -117,18 +118,48 @@ namespace StadiumDuo
         void Accept(SteamNetworkingMessagesSessionRequest_t e)
         {
             var id = e.m_identityRemote.GetSteamID();
-            if (IsMember(id) && (Peer == 0 || Peer == id.m_SteamID))
+            if (IsMember(id) && SetPeer(id))
             {
-                SetPeer(id);
                 Msg.AcceptSessionWithUser(ref e.m_identityRemote);
             }
         }
-        void SetPeer(CSteamID id)
+        bool SetPeer(CSteamID id)
         {
-            if (Peer != 0) return;
-            Name = SteamFriends.GetFriendPersonaName(id);
-            Peer = id.m_SteamID;
-            mod.PeerArrived();
+            ulong key=id.m_SteamID;
+            if(departed.Contains(key))return false;
+            if(connected.Contains(key))return true;
+            if(!mod.PeerArrived(key,SteamFriends.GetFriendPersonaName(id)))return false;
+            connected.Add(key);
+            return true;
+        }
+        internal void Forget(ulong key)
+        {
+            if(!connected.Remove(key))return;
+            if(present.Contains(key))departed.Add(key);
+            if(SteamService.Available)
+            {
+                var id=new SteamNetworkingIdentity();id.SetSteamID64(key);
+                Msg.CloseSessionWithUser(ref id);
+            }
+        }
+        void Refresh()
+        {
+            present.Clear();
+            if(hosting && MM.GetLobbyOwner(Lobby)!=me){mod.Fail("Lobby owner changed");return;}
+            for(int i=0;i<MM.GetNumLobbyMembers(Lobby);i++)
+            {
+                var id=MM.GetLobbyMemberByIndex(Lobby,i);
+                if(!IsMember(id))continue;
+                present.Add(id.m_SteamID);
+                if(hosting && !connected.Contains(id.m_SteamID) && SetPeer(id))
+                {
+                    var remote=new SteamNetworkingIdentity();remote.SetSteamID(id);
+                    Msg.AcceptSessionWithUser(ref remote);
+                }
+            }
+            departed.RemoveWhere(key=>!present.Contains(key));
+            foreach(var key in connected)
+                if(!present.Contains(key))mod.PeerError(key,mod.T("Игрок вышел","Player disconnected"));
         }
         internal void Poll()
         {
@@ -138,15 +169,9 @@ namespace StadiumDuo
             if (now >= check)
             {
                 check = now + .4f;
-                if (Peer != 0 && !IsMember(new CSteamID(Peer))) { mod.Fail(mod.T("Друг вышел", "Friend disconnected")); return; }
-                if (Peer == 0 && hosting)
-                    for (int i = 0; i < MM.GetNumLobbyMembers(Lobby); i++)
-                    {
-                        var id = MM.GetLobbyMemberByIndex(Lobby, i);
-                        if (IsMember(id)) SetPeer(id);
-                    }
+                Refresh();
             }
-            if (Peer == 0) return;
+            if(connected.Count==0)return;
             for (int batch = 0; batch < 4; batch++)
             {
                 int n = Msg.ReceiveMessagesOnChannel(Channel, inbox, inbox.Length);
@@ -155,26 +180,27 @@ namespace StadiumDuo
                     for (int i = 0; i < n; i++)
                     {
                         var msg = SteamNetworkingMessage_t.FromIntPtr(inbox[i]);
-                        if (msg.m_cbSize < 17 || msg.m_cbSize > Wire.MaxPacket || msg.m_identityPeer.GetSteamID64() != Peer) continue;
+                        ulong source=msg.m_identityPeer.GetSteamID64();
+                        if(msg.m_cbSize<Wire.Header || msg.m_cbSize>Wire.MaxPacket || !connected.Contains(source))continue;
                         byte[] bytes = new byte[msg.m_cbSize];
                         Marshal.Copy(msg.m_pData, bytes, 0, bytes.Length);
-                        mod.Receive(bytes);
+                        mod.Receive(source,bytes);
                     }
                 }
                 finally { for (int i = 0; i < n; i++) SteamNetworkingMessage_t.Release(inbox[i]); }
                 if (n != inbox.Length) break;
             }
         }
-        internal bool Send(byte[] packet, bool reliable)
+        internal bool Send(ulong key, byte[] packet, bool reliable)
         {
-            if (Peer == 0) return false;
-            var id = new SteamNetworkingIdentity(); id.SetSteamID64(Peer);
+            if(!connected.Contains(key))return false;
+            var id = new SteamNetworkingIdentity(); id.SetSteamID64(key);
             var pin = GCHandle.Alloc(packet, GCHandleType.Pinned);
             try
             {
                 var result = Msg.SendMessageToUser(ref id, pin.AddrOfPinnedObject(), (uint)packet.Length,
                     reliable ? Constants.k_nSteamNetworkingSend_ReliableNoNagle : Constants.k_nSteamNetworkingSend_UnreliableNoDelay, Channel);
-                if (reliable && result != EResult.k_EResultOK && result != EResult.k_EResultLimitExceeded) mod.Fail("Steam • " + result);
+                if (reliable && result != EResult.k_EResultOK && result != EResult.k_EResultLimitExceeded) mod.PeerError(key,"Steam • " + result);
                 return result == EResult.k_EResultOK;
             }
             finally { pin.Free(); }
@@ -184,14 +210,14 @@ namespace StadiumDuo
             created.Cancel(); entered.Cancel();
             if (SteamService.Available)
             {
-                if (Peer != 0)
+                foreach(ulong key in connected)
                 {
-                    var id = new SteamNetworkingIdentity(); id.SetSteamID64(Peer);
+                    var id=new SteamNetworkingIdentity();id.SetSteamID64(key);
                     Msg.CloseSessionWithUser(ref id);
                 }
                 if (Lobby.IsValid()) MM.LeaveLobby(Lobby);
             }
-            Peer = 0; Name = ""; Lobby = CSteamID.Nil; Busy = false; hosting = false;
+            connected.Clear();departed.Clear();present.Clear(); Lobby = CSteamID.Nil; Busy = false; hosting = false;
         }
         public void Dispose()
         {

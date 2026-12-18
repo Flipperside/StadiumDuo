@@ -123,7 +123,7 @@ namespace StadiumDuo
             }
             return false;
         }
-        void Execute(BinaryReader r)
+        void Execute(Peer source,BinaryReader r)
         {
             ActionId a=(ActionId)r.ReadByte(); string key=r.Text(); int n=r.ReadInt32(); long cost=r.ReadInt64(); var pos=r.Vec();
             bool success=Purchase(a,key,n,cost,pos);
@@ -131,7 +131,9 @@ namespace StadiumDuo
             nextProgress=nextBalance=0;
             if(a==ActionId.BotFuel || a==ActionId.CartFuel) return;
             if(a!=ActionId.Fuel && a!=ActionId.Litter) sentProgress=null;
-            Send(Op.Result,w=>{w.Write((byte)a);w.Write(success);w.Write(key);w.Write(n);w.Write(cost);});
+            void Reply(BinaryWriter w){w.Write((byte)a);w.Write(success);w.Write(key);w.Write(n);w.Write(cost);}
+            if(a==ActionId.Litter && success)Send(Op.Result,Reply);
+            else Tell(source,Op.Result,Reply);
         }
         void Result(BinaryReader r)
         {
